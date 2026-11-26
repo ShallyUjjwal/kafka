@@ -1,0 +1,1162 @@
+{
+  "datasets": [
+    {
+      "name": "events_metrics",
+      "displayName": "Kafka Events Metrics",
+      "config": {
+        "version": "1.1",
+        "source": "data.streaming.kafka_events_silver",
+        "dimensions": [
+          {
+            "name": "Event Time",
+            "expr": "CAST(event_ts AS TIMESTAMP)"
+          },
+          {
+            "name": "Ingest Time",
+            "expr": "kafka_ingest_ts"
+          },
+          {
+            "name": "Event Type",
+            "expr": "event_type"
+          },
+          {
+            "name": "Customer ID",
+            "expr": "customer_id"
+          },
+          {
+            "name": "Currency",
+            "expr": "currency"
+          }
+        ],
+        "measures": [
+          {
+            "name": "Events",
+            "expr": "COUNT(event_id)"
+          },
+          {
+            "name": "Unique Customers",
+            "expr": "COUNT(DISTINCT customer_id)"
+          },
+          {
+            "name": "Total Amount",
+            "expr": "SUM(amount)",
+            "format": {
+              "type": "currency",
+              "currencyCode": "USD",
+              "decimalPlaces": {
+                "type": "exact",
+                "places": 2.0
+              }
+            }
+          },
+          {
+            "name": "Avg Amount",
+            "expr": "AVG(amount)",
+            "format": {
+              "type": "currency",
+              "currencyCode": "USD",
+              "decimalPlaces": {
+                "type": "exact",
+                "places": 2.0
+              }
+            }
+          },
+          {
+            "name": "Purchase Revenue",
+            "expr": "SUM(amount) FILTER (WHERE event_type = 'PURCHASE')",
+            "format": {
+              "type": "currency",
+              "currencyCode": "USD",
+              "decimalPlaces": {
+                "type": "exact",
+                "places": 2.0
+              }
+            }
+          },
+          {
+            "name": "Purchases",
+            "expr": "COUNT(event_id) FILTER (WHERE event_type = 'PURCHASE')"
+          },
+          {
+            "name": "Purchase Share",
+            "expr": "MEASURE(`Purchases`) / MEASURE(`Events`)",
+            "format": {
+              "type": "percentage",
+              "decimalPlaces": {
+                "type": "exact",
+                "places": 1.0
+              }
+            }
+          },
+          {
+            "name": "Avg Ingest Lag Hours",
+            "expr": "AVG(TIMESTAMPDIFF(SECOND, CAST(event_ts AS TIMESTAMP), kafka_ingest_ts)) / 3600.0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "events_raw",
+      "displayName": "Kafka Events (Raw)",
+      "queryLines": [
+        "SELECT event_id, customer_id, event_type, amount, currency, CAST(event_ts AS TIMESTAMP) AS event_ts, kafka_ingest_ts\n",
+        "FROM data.streaming.kafka_events_silver\n",
+        "ORDER BY event_ts DESC"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "overview",
+      "displayName": "Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "title_text",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Kafka Events Silver Overview\n",
+                "Streaming events from `data.streaming.kafka_events_silver`: volume, amounts, customer activity and ingestion latency."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_events",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "events_metrics",
+                  "fields": [
+                    {
+                      "name": "measure(Events)",
+                      "expression": "MEASURE(`Events`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Total Events",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Events)",
+                  "displayName": "Events"
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_customers",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "events_metrics",
+                  "fields": [
+                    {
+                      "name": "measure(Unique Customers)",
+                      "expression": "MEASURE(`Unique Customers`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Unique Customers",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Unique Customers)",
+                  "displayName": "Customers"
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_total_amount",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "events_metrics",
+                  "fields": [
+                    {
+                      "name": "measure(Total Amount)",
+                      "expression": "MEASURE(`Total Amount`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Total Amount (All Events)",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Total Amount)",
+                  "displayName": "Total Amount",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_purchase_revenue",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "events_metrics",
+                  "fields": [
+                    {
+                      "name": "measure(Purchase Revenue)",
+                      "expression": "MEASURE(`Purchase Revenue`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Purchase Revenue",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Purchase Revenue)",
+                  "displayName": "Purchase Revenue",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_purchase_share",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "events_metrics",
+                  "fields": [
+                    {
+                      "name": "measure(Purchase Share)",
+                      "expression": "MEASURE(`Purchase Share`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Purchase Share of Events",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Purchase Share)",
+                  "displayName": "Purchase Share",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_lag",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "events_metrics",
+                  "fields": [
+                    {
+                      "name": "measure(Avg Ingest Lag Hours)",
+                      "expression": "MEASURE(`Avg Ingest Lag Hours`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Avg Ingest Lag (hours)",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Avg Ingest Lag Hours)",
+                  "displayName": "Avg Lag (h)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 10,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "events_over_time",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "events_metrics",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "DATE_TRUNC('DAY', `Event Time`)"
+                    },
+                    {
+                      "name": "Event Type",
+                      "expression": "`Event Type`"
+                    },
+                    {
+                      "name": "measure(Events)",
+                      "expression": "MEASURE(`Events`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Daily Events by Type",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "day",
+                  "displayName": "Day",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(Events)",
+                  "displayName": "Events",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "Event Type",
+                  "displayName": "Event Type",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "mark": {
+                "layout": "stack"
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "amount_over_time",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "events_metrics",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "DATE_TRUNC('DAY', `Event Time`)"
+                    },
+                    {
+                      "name": "measure(Total Amount)",
+                      "expression": "MEASURE(`Total Amount`)"
+                    },
+                    {
+                      "name": "measure(Purchase Revenue)",
+                      "expression": "MEASURE(`Purchase Revenue`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "title": "Daily Amount vs Purchase Revenue",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "day",
+                  "displayName": "Day",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "fields": [
+                    {
+                      "fieldName": "measure(Total Amount)",
+                      "displayName": "Total Amount"
+                    },
+                    {
+                      "fieldName": "measure(Purchase Revenue)",
+                      "displayName": "Purchase Revenue"
+                    }
+                  ]
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "events_by_type",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "events_metrics",
+                  "fields": [
+                    {
+                      "name": "Event Type",
+                      "expression": "`Event Type`"
+                    },
+                    {
+                      "name": "measure(Events)",
+                      "expression": "MEASURE(`Events`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "frame": {
+                "title": "Event Mix",
+                "showTitle": true
+              },
+              "encodings": {
+                "angle": {
+                  "fieldName": "measure(Events)",
+                  "displayName": "Events",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "Event Type",
+                  "displayName": "Event Type",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "avg_amount_by_type",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "events_metrics",
+                  "fields": [
+                    {
+                      "name": "Event Type",
+                      "expression": "`Event Type`"
+                    },
+                    {
+                      "name": "measure(Avg Amount)",
+                      "expression": "MEASURE(`Avg Amount`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Average Amount by Event Type",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "Event Type",
+                  "displayName": "Event Type",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "measure(Avg Amount)"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(Avg Amount)",
+                  "displayName": "Avg Amount",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 11,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "customer_activity",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "events_metrics",
+                  "fields": [
+                    {
+                      "name": "Customer ID",
+                      "expression": "`Customer ID`"
+                    },
+                    {
+                      "name": "Event Type",
+                      "expression": "`Event Type`"
+                    },
+                    {
+                      "name": "measure(Events)",
+                      "expression": "MEASURE(`Events`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Events per Customer by Type",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "Customer ID",
+                  "displayName": "Customer",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(Events)",
+                  "displayName": "Events",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "Event Type",
+                  "displayName": "Event Type",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "mark": {
+                "layout": "stack"
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 11,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "customer_revenue",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "events_metrics",
+                  "fields": [
+                    {
+                      "name": "Customer ID",
+                      "expression": "`Customer ID`"
+                    },
+                    {
+                      "name": "measure(Purchase Revenue)",
+                      "expression": "MEASURE(`Purchase Revenue`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Purchase Revenue by Customer",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "Customer ID",
+                  "displayName": "Customer",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "measure(Purchase Revenue)"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(Purchase Revenue)",
+                  "displayName": "Purchase Revenue",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "lag_by_type",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "events_metrics",
+                  "fields": [
+                    {
+                      "name": "Event Type",
+                      "expression": "`Event Type`"
+                    },
+                    {
+                      "name": "measure(Avg Ingest Lag Hours)",
+                      "expression": "MEASURE(`Avg Ingest Lag Hours`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Avg Ingest Lag (hours) by Event Type",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "Event Type",
+                  "displayName": "Event Type",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(Avg Ingest Lag Hours)",
+                  "displayName": "Avg Lag (h)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 17,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "recent_events",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "events_raw",
+                  "fields": [
+                    {
+                      "name": "event_ts",
+                      "expression": "`event_ts`"
+                    },
+                    {
+                      "name": "event_id",
+                      "expression": "`event_id`"
+                    },
+                    {
+                      "name": "customer_id",
+                      "expression": "`customer_id`"
+                    },
+                    {
+                      "name": "event_type",
+                      "expression": "`event_type`"
+                    },
+                    {
+                      "name": "amount",
+                      "expression": "`amount`"
+                    },
+                    {
+                      "name": "currency",
+                      "expression": "`currency`"
+                    },
+                    {
+                      "name": "kafka_ingest_ts",
+                      "expression": "`kafka_ingest_ts`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Recent Events",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "event_ts",
+                    "displayName": "Event Time"
+                  },
+                  {
+                    "fieldName": "event_id",
+                    "displayName": "Event ID"
+                  },
+                  {
+                    "fieldName": "customer_id",
+                    "displayName": "Customer"
+                  },
+                  {
+                    "fieldName": "event_type",
+                    "displayName": "Event Type"
+                  },
+                  {
+                    "fieldName": "amount",
+                    "displayName": "Amount"
+                  },
+                  {
+                    "fieldName": "currency",
+                    "displayName": "Currency"
+                  },
+                  {
+                    "fieldName": "kafka_ingest_ts",
+                    "displayName": "Ingested At"
+                  }
+                ]
+              },
+              "rowsPerPage": 25,
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 23,
+            "width": 12,
+            "height": 8
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "global_filters",
+      "displayName": "Filters",
+      "layout": [
+        {
+          "widget": {
+            "name": "filter_event_type",
+            "queries": [
+              {
+                "name": "ds_metrics_event_type",
+                "query": {
+                  "datasetName": "events_metrics",
+                  "fields": [
+                    {
+                      "name": "Event Type",
+                      "expression": "`Event Type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "ds_raw_event_type",
+                "query": {
+                  "datasetName": "events_raw",
+                  "fields": [
+                    {
+                      "name": "event_type",
+                      "expression": "`event_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "frame": {
+                "title": "Event Type",
+                "showTitle": true
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "Event Type",
+                    "queryName": "ds_metrics_event_type",
+                    "displayName": "Event Type"
+                  },
+                  {
+                    "fieldName": "event_type",
+                    "queryName": "ds_raw_event_type",
+                    "displayName": "event_type"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_customer",
+            "queries": [
+              {
+                "name": "ds_metrics_customer",
+                "query": {
+                  "datasetName": "events_metrics",
+                  "fields": [
+                    {
+                      "name": "Customer ID",
+                      "expression": "`Customer ID`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "ds_raw_customer",
+                "query": {
+                  "datasetName": "events_raw",
+                  "fields": [
+                    {
+                      "name": "customer_id",
+                      "expression": "`customer_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "frame": {
+                "title": "Customer",
+                "showTitle": true
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "Customer ID",
+                    "queryName": "ds_metrics_customer",
+                    "displayName": "Customer ID"
+                  },
+                  {
+                    "fieldName": "customer_id",
+                    "queryName": "ds_raw_customer",
+                    "displayName": "customer_id"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_event_time",
+            "queries": [
+              {
+                "name": "ds_metrics_time",
+                "query": {
+                  "datasetName": "events_metrics",
+                  "fields": [
+                    {
+                      "name": "Event Time",
+                      "expression": "`Event Time`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "ds_raw_time",
+                "query": {
+                  "datasetName": "events_raw",
+                  "fields": [
+                    {
+                      "name": "event_ts",
+                      "expression": "`event_ts`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "frame": {
+                "title": "Event Time",
+                "showTitle": true
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "Event Time",
+                    "queryName": "ds_metrics_time",
+                    "displayName": "Event Time"
+                  },
+                  {
+                    "fieldName": "event_ts",
+                    "queryName": "ds_raw_time",
+                    "displayName": "event_ts"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layoutVersion": "GRID_V1"
+    }
+  ]
+}
